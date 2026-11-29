@@ -1,0 +1,386 @@
+[
+  {
+    "name": "phone_read_screen",
+    "description": "Read what's on the phone screen now: a numbered list of elements [id] Class \"text\" {flags} @x,y. Start here.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "phone_live_view",
+    "description": "Get a link to watch the phone screen live in a browser and tap on it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "phone_run_plan",
+    "description": "FASTEST: run several steps in one go at phone speed, e.g. open an app, tap by text, type, wait for something to appear. Stops at the first step that fails and reports why. Prefer this for predictable sequences.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "do": {
+                "type": "string",
+                "description": "one of: open_app, tap, type, long_press, scroll, back, home, wait_for, wait, set_value, swipe, enter"
+              },
+              "target": {
+                "type": "string",
+                "description": "Visible text or description of the element (e.g. \"Search\", \"New note\"). Use this or id."
+              },
+              "id": {
+                "type": "integer",
+                "description": "element id from the latest screen"
+              },
+              "text": {
+                "type": "string",
+                "description": "text to type, or text to wait for"
+              },
+              "package": {
+                "type": "string",
+                "description": "for open_app: app name or package"
+              },
+              "direction": {
+                "type": "string",
+                "description": "for scroll: down\/up\/left\/right"
+              },
+              "value": {
+                "type": "number",
+                "description": "for set_value: number in the element's own units, or 0..1 with fraction=true"
+              },
+              "fraction": {
+                "type": "boolean",
+                "description": "for set_value: value is a fraction 0..1 of the range"
+              },
+              "timeout_ms": {
+                "type": "integer",
+                "description": "for wait_for, default 6000"
+              }
+            }
+          },
+          "description": "Steps in order"
+        }
+      },
+      "required": [
+        "steps"
+      ]
+    }
+  },
+  {
+    "name": "phone_open_app",
+    "description": "Launch an installed app by its name (e.g. \"YouTube\", \"telebirr\") or package name.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "package": {
+          "type": "string",
+          "description": "app name as shown on the phone, or its package name"
+        }
+      },
+      "required": [
+        "package"
+      ]
+    }
+  },
+  {
+    "name": "phone_list_apps",
+    "description": "List installed apps (name — package), plus apps the user restricted. Use if open_app can't find an app.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "phone_tap",
+    "description": "Tap an element by id or by its visible text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "element id"
+        },
+        "target": {
+          "type": "string",
+          "description": "Visible text or description of the element (e.g. \"Search\", \"New note\"). Use this or id."
+        }
+      }
+    }
+  },
+  {
+    "name": "phone_type_text",
+    "description": "Replace the text in a field (by id or text). submit=true presses Enter\/Search after typing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "field id"
+        },
+        "target": {
+          "type": "string",
+          "description": "Visible text or description of the element (e.g. \"Search\", \"New note\"). Use this or id."
+        },
+        "text": {
+          "type": "string",
+          "description": "text to enter"
+        },
+        "submit": {
+          "type": "boolean",
+          "description": "press Enter after typing"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  },
+  {
+    "name": "phone_long_press",
+    "description": "Press and hold an element (by id\/text) or a point (x,y).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "element id"
+        },
+        "target": {
+          "type": "string",
+          "description": "Visible text or description of the element (e.g. \"Search\", \"New note\"). Use this or id."
+        },
+        "x": {
+          "type": "integer",
+          "description": "x"
+        },
+        "y": {
+          "type": "integer",
+          "description": "y"
+        }
+      }
+    }
+  },
+  {
+    "name": "phone_set_value",
+    "description": "Set a slider, seek bar or progress control exactly (e.g. jump a video to 5:00). value is in the element's units (shown as {range min-max now} on the screen); or fraction=true with value 0..1.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "element id"
+        },
+        "target": {
+          "type": "string",
+          "description": "Visible text or description of the element (e.g. \"Search\", \"New note\"). Use this or id."
+        },
+        "value": {
+          "type": "number",
+          "description": "value"
+        },
+        "fraction": {
+          "type": "boolean",
+          "description": "value is 0..1"
+        }
+      },
+      "required": [
+        "value"
+      ]
+    }
+  },
+  {
+    "name": "phone_swipe",
+    "description": "Swipe with a real finger stroke from (x1,y1) to (x2,y2) in screen pixels.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "x1": {
+          "type": "integer",
+          "description": ""
+        },
+        "y1": {
+          "type": "integer",
+          "description": ""
+        },
+        "x2": {
+          "type": "integer",
+          "description": ""
+        },
+        "y2": {
+          "type": "integer",
+          "description": ""
+        },
+        "duration_ms": {
+          "type": "integer",
+          "description": "default 300"
+        }
+      },
+      "required": [
+        "x1",
+        "y1",
+        "x2",
+        "y2"
+      ]
+    }
+  },
+  {
+    "name": "phone_drag",
+    "description": "Drag a finger along a path of points [[x,y],...] in one continuous stroke (drawing, sliders, reordering).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "description": ""
+            },
+            "description": "x,y"
+          },
+          "description": "points"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "description": "default 600"
+        }
+      },
+      "required": [
+        "points"
+      ]
+    }
+  },
+  {
+    "name": "phone_scroll",
+    "description": "Scroll the screen.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "description": "down, up, left or right"
+        }
+      },
+      "required": [
+        "direction"
+      ]
+    }
+  },
+  {
+    "name": "phone_wait_for",
+    "description": "Wait until some text appears on screen (or disappears with gone=true). Faster and safer than fixed waits.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "text to look for"
+        },
+        "gone": {
+          "type": "boolean",
+          "description": "wait until it disappears"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "description": "default 6000"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  },
+  {
+    "name": "phone_screenshot",
+    "description": "See the screen as an image (for games, maps, images, custom UIs). Then use tap_xy.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "phone_tap_xy",
+    "description": "Tap a point using pixel coordinates from the latest screenshot.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "description": "x"
+        },
+        "y": {
+          "type": "integer",
+          "description": "y"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    }
+  },
+  {
+    "name": "phone_back",
+    "description": "Press the Android back button.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "phone_home",
+    "description": "Go to the home screen.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "phone_wait",
+    "description": "Wait about 2 seconds.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "phone_schedule",
+    "description": "Scheduled tasks: Orca runs a task on the phone later or repeatedly. Use when the user wants something done at a later time or on repeat (\"every morning at 8 …\", \"in 30 minutes …\", \"weekdays at 9 …\"). action=create needs goal + when; list shows ids; pause\/resume\/delete\/run take an id.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "create (default), list, pause, resume, delete or run"
+        },
+        "goal": {
+          "type": "string",
+          "description": "the task to run then, as a complete instruction, e.g. \"Open WhatsApp and read me my unread messages\""
+        },
+        "when": {
+          "type": "string",
+          "description": "e.g. \"daily at 8am\", \"weekdays at 9:00\", \"mon,wed,fri at 18:30\", \"every 2h\", \"in 30m\", \"tomorrow at 9am\", \"2026-12-01 08:00\""
+        },
+        "locked": {
+          "type": "string",
+          "description": "if the phone is locked when it's due: alarm (full-screen alarm), notify (notification) or unlock (run when the user unlocks). Omit to use the user's default"
+        },
+        "quiet": {
+          "type": "boolean",
+          "description": "true = only notify the user if there's something new (for checks\/monitoring)"
+        },
+        "id": {
+          "type": "string",
+          "description": "schedule id for pause\/resume\/delete\/run"
+        }
+      }
+    }
+  }
+]

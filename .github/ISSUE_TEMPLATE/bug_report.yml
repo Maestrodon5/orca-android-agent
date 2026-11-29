@@ -1,0 +1,43 @@
+name: Bug report
+description: Something in Orca doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Security problems go to the Security tab → Report a vulnerability, not here.**
+        Session exports contain screenshots — remove anything private before attaching.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The task you gave, what Orca did, and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Orca version
+      placeholder: "0.18.0-alpha (Settings → About)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone model and Android version
+      placeholder: "Samsung A54, Android 14"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: AI provider and model
+      placeholder: "Groq · openai/gpt-oss-120b"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots, video or session export

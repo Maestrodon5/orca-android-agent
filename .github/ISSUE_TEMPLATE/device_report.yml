@@ -1,0 +1,27 @@
+name: Device / model report
+description: Tell us how Orca works on your phone and model (good or bad)
+labels: [device-report]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Phone model and Android version
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: AI provider and model
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Overall
+      options: ["Works well", "Works with problems", "Doesn't work"]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Tasks you tried and what happened

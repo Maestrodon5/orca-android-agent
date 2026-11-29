@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orca: open-source AI agent for Android (no root, any LLM)</title>
+<meta name="description" content="Orca is a free, open-source AI agent for Android. Tell your phone what to do; it taps, types and scrolls through apps using Claude, GPT, Gemini, Groq or local models. No root, no ADB. Early alpha.">
+<link rel="canonical" href="https://endlessodds.github.io/orca-android-agent/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Orca: open-source AI agent for Android">
+<meta property="og:description" content="Tell your phone what to do — Orca taps and types for you. Any LLM, no root, no ADB, MCP for Claude Desktop and Cursor.">
+<meta property="og:url" content="https://endlessodds.github.io/orca-android-agent/">
+<meta property="og:image" content="https://endlessodds.github.io/orca-android-agent/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="article:modified_time" content="2026-11-29">
+<link rel="icon" href="assets/orca-icon.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://endlessodds.github.io/orca-android-agent/#site",
+   "url": "https://endlessodds.github.io/orca-android-agent/",
+   "name": "Orca",
+   "description": "Open-source AI agent for Android"
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://endlessodds.github.io/orca-android-agent/#app",
+   "name": "Orca",
+   "alternateName": "Orca AI agent for Android",
+   "description": "Free, open-source AI phone agent for Android. Tell your phone what to do in plain words; Orca reads the screen and taps, types and scrolls through apps using any LLM. No root, no ADB.",
+   "applicationCategory": "UtilitiesApplication",
+   "applicationSubCategory": "AI agent, phone automation",
+   "operatingSystem": "Android 8.0+",
+   "softwareVersion": "0.18.0-alpha",
+   "releaseNotes": "https://github.com/endlessodds/orca-android-agent/releases/tag/v0.18.0-alpha",
+   "downloadUrl": "https://github.com/endlessodds/orca-android-agent/releases",
+   "license": "https://www.apache.org/licenses/LICENSE-2.0",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "datePublished": "2026-11-29",
+   "dateModified": "2026-11-29",
+   "author": {
+    "@type": "Organization",
+    "name": "The Orca contributors",
+    "url": "https://github.com/endlessodds/orca-android-agent"
+   },
+   "sameAs": [
+    "https://github.com/endlessodds/orca-android-agent"
+   ],
+   "keywords": "AI agent for Android, Android automation, LLM phone agent, MCP server Android, Claude Desktop phone control, AI app testing, open source"
+  },
+  {
+   "@type": "SoftwareSourceCode",
+   "name": "Orca source code",
+   "codeRepository": "https://github.com/endlessodds/orca-android-agent",
+   "programmingLanguage": [
+    "Java",
+    "JavaScript"
+   ],
+   "runtimePlatform": "Android",
+   "license": "https://www.apache.org/licenses/LICENSE-2.0",
+   "targetProduct": {
+    "@id": "https://endlessodds.github.io/orca-android-agent/#app"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "What is Orca?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Orca is a free, open-source AI agent for Android. You type or speak a task and Orca reads the screen with Android's Accessibility service, then taps, types and scrolls through your apps step by step using the large language model you choose. It runs on the phone itself and needs no root, no ADB and no computer."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is Orca free?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Orca is free and open source under the Apache 2.0 license. You only pay your AI provider, and some providers such as Google Gemini and Groq have free tiers. Local models through Ollama or LM Studio cost nothing beyond your own hardware."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does Orca need root or ADB?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Orca uses Android's Accessibility service and runs entirely on the phone. You only need a computer if you want desktop apps such as Claude Desktop, Cursor, OpenAI Codex or Antigravity to control the phone over Wi-Fi."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which AI models does Orca support?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Orca has presets for Anthropic Claude, OpenAI, Google Gemini, Groq, OpenRouter, DeepSeek, xAI Grok, Mistral, Together, Fireworks, Cerebras, NVIDIA NIM, Hugging Face, Moonshot Kimi, Alibaba Qwen, Z.ai GLM, DeepInfra, Ollama, LM Studio and any OpenAI-compatible server."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is Orca safe to use?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Orca is early alpha software that can read and operate everything on your phone. Risks include prompt injection from on-screen text, AI mistakes, screen data sent to your AI provider and an unencrypted local bridge. Use a spare phone or block sensitive apps, keep panic stop on and set spending limits on API keys."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I use Orca to test my own Android app?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Connect Claude Desktop, Cursor or Codex through Orca's MCP connector and ask the AI to explore your app, reproduce bug reports or review screens on a real device. For deterministic CI test suites, scripted tools such as Espresso, Maestro or Appium remain the better fit."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Why isn't Orca on Google Play?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Google Play's Accessibility API policy prohibits apps from using the API to autonomously start, plan and carry out actions unless they are verified accessibility tools. Orca is therefore distributed as an APK on GitHub Releases."
+     }
+    }
+   ]
+  },
+  {
+   "@type": "HowTo",
+   "name": "How to install Orca, the open-source AI agent for Android",
+   "totalTime": "PT5M",
+   "step": [
+    {
+     "@type": "HowToStep",
+     "position": 1,
+     "name": "Download the APK",
+     "text": "Download the latest Orca APK from the GitHub Releases page and check its SHA-256 checksum."
+    },
+    {
+     "@type": "HowToStep",
+     "position": 2,
+     "name": "Install it",
+     "text": "Open the APK on your Android 8.0+ phone and allow installing unknown apps for your browser or file manager."
+    },
+    {
+     "@type": "HowToStep",
+     "position": 3,
+     "name": "Choose a model",
+     "text": "Pick an AI provider and paste an API key, or point Orca at a local Ollama or LM Studio server."
+    },
+    {
+     "@type": "HowToStep",
+     "position": 4,
+     "name": "Turn on Accessibility",
+     "text": "Enable Orca under Settings → Accessibility and allow display over other apps."
+    },
+    {
+     "@type": "HowToStep",
+     "position": 5,
+     "name": "Give a task",
+     "text": "Type or say a task such as “Open the clock app and start a 1 minute timer” and watch the status pill."
+    }
+   ]
+  }
+ ]
+}
+</script>
+<style>
+:root{--ink:#102016;--muted:#4b5e51;--line:#dcebe0;--bg:#f4faf5;--card:#fff;--green:#22c55e;--dark:#0f1f15}
+*{box-sizing:border-box}body{margin:0;font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:#15803d}main{max-width:960px;margin:0 auto;padding:0 20px 64px}
+header{background:radial-gradient(900px 500px at 10% -10%,#a7f3c0 0,transparent 60%),var(--bg);padding:56px 20px 32px}
+.hero{max-width:960px;margin:0 auto}.brand{display:flex;gap:14px;align-items:center}.brand img{width:56px;height:56px;border-radius:16px}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.1;margin:18px 0 12px;letter-spacing:-.02em}
+.lead{font-size:20px;color:var(--muted);max-width:680px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}.btn{padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink)}.btn.p{background:var(--dark);color:#e6ffec;border-color:var(--dark)}
+.badge{display:inline-block;background:#fff4e5;color:#9a5b00;border:1px solid #ffd8a8;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:600}
+.shots{display:flex;gap:14px;overflow-x:auto;padding:8px 0}.shots img{height:420px;border-radius:22px;box-shadow:0 10px 30px #0f1f1522}
+h2{font-size:28px;margin:48px 0 8px;letter-spacing:-.01em}.answer{font-size:18px;max-width:760px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}.card h3{margin:0 0 6px;font-size:18px}.card p{margin:0;color:var(--muted);font-size:16px}
+.warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:18px;padding:18px 20px;margin-top:16px}
+table{border-collapse:collapse;width:100%;background:#fff;border-radius:14px;overflow:hidden}td,th{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top;font-size:16px}
+ol li{margin:6px 0}details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:10px 0}summary{font-weight:600;cursor:pointer}
+footer{color:var(--muted);font-size:14px;text-align:center;padding:30px 20px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header><div class="hero">
+<div class="brand"><img src="assets/orca-icon.png" alt="Orca logo"><strong style="font-size:24px">Orca</strong> <span class="badge">Early alpha · v0.18</span></div>
+<h1>Open-source AI agent for Android</h1>
+<p class="lead">Tell your phone what to do in plain words. Orca reads the screen and taps, types and scrolls through your apps for you, with any LLM. No root, no ADB, no PC.</p>
+<div class="btns"><a class="btn p" href="https://github.com/endlessodds/orca-android-agent/releases">Download APK</a><a class="btn" href="https://github.com/endlessodds/orca-android-agent">View on GitHub</a><a class="btn" href="#security">Security risks</a></div>
+<div class="shots">
+<img src="assets/screens/home.webp" alt="Orca home screen" loading="lazy"><img src="assets/screens/task.webp" alt="Orca running a task with status pill and edge glow" loading="lazy"><img src="assets/screens/sessions.webp" alt="Orca sessions history" loading="lazy"><img src="assets/screens/schedules.webp" alt="Orca scheduled tasks" loading="lazy"><img src="assets/screens/computers.webp" alt="Orca computer apps pairing" loading="lazy">
+</div>
+<p style="font-size:14px;color:var(--muted)">Last updated <time datetime="2026-11-29">November 29, 2026</time></p>
+</div></header>
+<main>
+<h2>What is Orca?</h2>
+<p class="answer">Orca is a free, open-source AI agent for Android. You type or speak a task and Orca reads the screen with Android&#x27;s Accessibility service, then taps, types and scrolls through your apps step by step using the large language model you choose. It runs on the phone itself and needs no root, no ADB and no computer.</p>
+
+<h2>How does Orca work?</h2>
+<p class="answer">Orca runs an agent loop on your phone: it reads the screen through the Accessibility API, sends it to your chosen LLM, and performs the action the model picks (tap, type, scroll, open an app, go back or ask you). It repeats until the task is done, pausing for your OK before risky steps.</p>
+
+<h2>What can Orca be used for?</h2>
+<div class="grid"><div class="card"><h3>Personal automation</h3><p>Hands-free multi-step tasks, cross-app copy and paste, form filling and data entry in apps without an API.</p></div><div class="card"><h3>Scheduled routines</h3><p>Run a task at a set time with a heads-up, or an alarm when the phone is locked.</p></div><div class="card"><h3>AI app testing with Claude</h3><p>Let Claude Desktop, Cursor or Codex explore your app on a real phone through MCP: exploratory testing, smoke tests and bug reproduction.</p></div><div class="card"><h3>UI and copy review</h3><p>Have an LLM walk every screen and flag broken layouts, typos and untranslated strings.</p></div><div class="card"><h3>Agent research</h3><p>Compare how different LLMs handle the same real phone task, or teach how agent loops work.</p></div><div class="card"><h3>Demos</h3><p>Let the agent drive while you record a product demo or tutorial.</p></div><div class="card"><h3>Voice-first use</h3><p>Operate apps by voice when small touch targets are hard to use (experimental, not a certified accessibility tool).</p></div><div class="card"><h3>Local and private setups</h3><p>Use Ollama or LM Studio on your own network so screen content never reaches a cloud provider.</p></div></div>
+
+<h2>How do I install Orca?</h2>
+<ol><li><strong>Download the APK.</strong> Download the latest Orca APK from the GitHub Releases page and check its SHA-256 checksum.</li><li><strong>Install it.</strong> Open the APK on your Android 8.0+ phone and allow installing unknown apps for your browser or file manager.</li><li><strong>Choose a model.</strong> Pick an AI provider and paste an API key, or point Orca at a local Ollama or LM Studio server.</li><li><strong>Turn on Accessibility.</strong> Enable Orca under Settings → Accessibility and allow display over other apps.</li><li><strong>Give a task.</strong> Type or say a task such as “Open the clock app and start a 1 minute timer” and watch the status pill.</li></ol>
+
+<h2 id="security">Is Orca safe to use?</h2>
+<p class="answer">Orca is early alpha software that can read and operate everything on your phone. Risks include prompt injection from on-screen text, AI mistakes, screen data sent to your AI provider and an unencrypted local bridge. Use a spare phone or block sensitive apps, keep panic stop on and set spending limits on API keys.</p>
+<div class="warn"><strong>Known risks in this alpha:</strong> full screen access through the Accessibility service; prompt injection from on-screen text (ranked #1 in the OWASP Top 10 for LLM Applications 2025); AI mistakes; screen content sent to your AI provider; an unencrypted local bridge with 6-digit pairing; API keys stored on the device; screenshots kept in session history; unattended scheduled tasks; fake APKs from other sources. <a href="https://github.com/endlessodds/orca-android-agent#security-risks-read-before-installing">Full list and safer-use tips →</a></div>
+
+<h2>Which AI models work with Orca?</h2>
+<p class="answer">Orca has presets for Anthropic Claude, OpenAI, Google Gemini, Groq, OpenRouter, DeepSeek, xAI Grok, Mistral, Together, Fireworks, Cerebras, NVIDIA NIM, Hugging Face, Moonshot Kimi, Alibaba Qwen, Z.ai GLM, DeepInfra, Ollama, LM Studio and any OpenAI-compatible server.</p>
+
+<h2>How does Orca compare to other Android automation tools?</h2>
+<table><tr><th></th><th>Orca</th><th>Droidrun / Mobile MCP</th><th>Appium / Maestro</th><th>Tasker / MacroDroid</th></tr>
+<tr><td>Who decides each step</td><td>LLM</td><td>LLM</td><td>Your script</td><td>Your rules</td></tr>
+<tr><td>Runs on</td><td>The phone</td><td>A computer (ADB)</td><td>A computer (ADB)</td><td>The phone</td></tr>
+<tr><td>Best for</td><td>Everyday tasks, AI testing on a real phone</td><td>Agent dev, CI, iOS</td><td>Repeatable test suites</td><td>Fixed automations</td></tr></table>
+<p><a href="alternatives.html">Full comparison and alternatives →</a></p>
+
+<h2>Frequently asked questions</h2>
+<details><summary>What is Orca?</summary><p>Orca is a free, open-source AI agent for Android. You type or speak a task and Orca reads the screen with Android&#x27;s Accessibility service, then taps, types and scrolls through your apps step by step using the large language model you choose. It runs on the phone itself and needs no root, no ADB and no computer.</p></details><details><summary>Is Orca free?</summary><p>Yes. Orca is free and open source under the Apache 2.0 license. You only pay your AI provider, and some providers such as Google Gemini and Groq have free tiers. Local models through Ollama or LM Studio cost nothing beyond your own hardware.</p></details><details><summary>Does Orca need root or ADB?</summary><p>No. Orca uses Android&#x27;s Accessibility service and runs entirely on the phone. You only need a computer if you want desktop apps such as Claude Desktop, Cursor, OpenAI Codex or Antigravity to control the phone over Wi-Fi.</p></details><details><summary>Which AI models does Orca support?</summary><p>Orca has presets for Anthropic Claude, OpenAI, Google Gemini, Groq, OpenRouter, DeepSeek, xAI Grok, Mistral, Together, Fireworks, Cerebras, NVIDIA NIM, Hugging Face, Moonshot Kimi, Alibaba Qwen, Z.ai GLM, DeepInfra, Ollama, LM Studio and any OpenAI-compatible server.</p></details><details><summary>Is Orca safe to use?</summary><p>Orca is early alpha software that can read and operate everything on your phone. Risks include prompt injection from on-screen text, AI mistakes, screen data sent to your AI provider and an unencrypted local bridge. Use a spare phone or block sensitive apps, keep panic stop on and set spending limits on API keys.</p></details><details><summary>Can I use Orca to test my own Android app?</summary><p>Yes. Connect Claude Desktop, Cursor or Codex through Orca&#x27;s MCP connector and ask the AI to explore your app, reproduce bug reports or review screens on a real device. For deterministic CI test suites, scripted tools such as Espresso, Maestro or Appium remain the better fit.</p></details><details><summary>Why isn&#x27;t Orca on Google Play?</summary><p>Google Play&#x27;s Accessibility API policy prohibits apps from using the API to autonomously start, plan and carry out actions unless they are verified accessibility tools. Orca is therefore distributed as an APK on GitHub Releases.</p></details>
+</main>
+<footer>Orca is an independent open-source project (Apache-2.0), not affiliated with Google, Anthropic, OpenAI or any AI provider. Android is a trademark of Google LLC. · <a href="https://github.com/endlessodds/orca-android-agent">GitHub</a> · <a href="https://github.com/endlessodds/orca-android-agent/blob/main/CHANGELOG.md">Changelog</a> · <a href="llms.txt">llms.txt</a></footer>
+</body></html>

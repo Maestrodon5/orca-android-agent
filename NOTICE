@@ -1,0 +1,12 @@
+Orca — open-source AI agent for Android
+Copyright 2026 The Orca contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes third-party work under their own licenses (see licenses/):
+- Lucide icons — ISC License (licenses/LUCIDE-ISC.txt)
+- Manrope typeface — SIL Open Font License 1.1 (licenses/MANROPE-OFL-1.1.txt)
+- Markwon (Markdown rendering, via Gradle) — Apache License 2.0
+- jlatexmath-android 0.2.0 (via Markwon ext-latex, via Gradle) — its Maven POM declares GPL-2.0.
+  Upstream JLaTeXMath states a linking exception; maintainers should confirm this before
+  distributing release builds, or swap the LaTeX renderer.

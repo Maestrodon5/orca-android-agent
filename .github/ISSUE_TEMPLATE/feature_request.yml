@@ -1,0 +1,20 @@
+name: Feature or use case
+description: Suggest a feature, or tell us how you want to use Orca
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe the task or use case, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+  - type: textarea
+    id: risk
+    attributes:
+      label: Could this be risky?
+      description: Does it let the agent send, pay, delete, post or read sensitive data?

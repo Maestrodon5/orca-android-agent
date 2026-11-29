@@ -1,0 +1,28 @@
+# Build output
+build/
+app/build/
+*.apk
+*.aab
+*.mcpb
+
+# Gradle / IDE
+.gradle/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing keys and secrets — never commit these
+*.jks
+*.keystore
+keystore.properties
+.env
+*.p12
+
+# Python / Node leftovers
+__pycache__/
+*.pyc
+node_modules/

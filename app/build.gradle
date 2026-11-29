@@ -1,0 +1,59 @@
+plugins { id 'com.android.application' }
+
+// Release signing: create keystore.properties next to settings.gradle (never commit it or the .jks):
+//   storeFile=/absolute/path/orca-release.jks
+//   storePassword=...
+//   keyAlias=orca
+//   keyPassword=...
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file('keystore.properties')
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
+
+android {
+    namespace 'com.phoneagent'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.phoneagent'
+        minSdk 26
+        targetSdk 35
+        versionCode 22
+        versionName "0.18"
+    }
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            release {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystoreFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+    testOptions { unitTests { includeAndroidResources = true; returnDefaultValues = true } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.11.1'
+}
+
+dependencies {
+    // Markdown + LaTeX rendered natively in TextViews (no WebView): Markwon + JLaTeXMath
+    implementation 'io.noties.markwon:core:4.6.2'
+    implementation 'io.noties.markwon:ext-latex:4.6.2'
+    implementation 'io.noties.markwon:inline-parser:4.6.2'
+    implementation 'io.noties.markwon:ext-tables:4.6.2'
+    implementation 'io.noties.markwon:ext-strikethrough:4.6.2'
+}

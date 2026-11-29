@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Orca</string>
+    <string name="service_desc">Orca reads the screen and taps or types for you to finish goals you give it. It only acts while a goal is running or the Claude Desktop bridge is on, shows every step in a small island at the top that you can stop at any time, and asks before payments, deleting or sending.</string>
+</resources>

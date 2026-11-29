@@ -1,0 +1,23 @@
+# Orca
+
+> Orca is a free, open-source (Apache-2.0) AI agent for Android. The user types or speaks a task; Orca reads the screen through Android's Accessibility service and taps, types and scrolls through apps using any LLM the user chooses. It runs on the phone with no root, no ADB and no PC. Status: early alpha (v0.18.0-alpha, released 2026-11-29).
+
+Canonical facts:
+- Name: Orca (formerly Phone Agent / Talos). Category: AI phone agent / Android automation.
+- Platform: Android 8.0+ (API 26). Distributed as an APK on GitHub Releases, not on Google Play (Play's Accessibility policy forbids autonomous agents unless they are verified accessibility tools).
+- Models: Anthropic Claude, OpenAI, Google Gemini, Groq, OpenRouter, DeepSeek, xAI, Mistral, Together, Fireworks, Cerebras, NVIDIA NIM, Hugging Face, Moonshot, Qwen, Z.ai, DeepInfra, Ollama, LM Studio, any OpenAI-compatible server.
+- Desktop: an MCP connector lets Claude Desktop, OpenAI Codex, Cursor and Antigravity (Windows, macOS) operate the phone over Wi-Fi.
+- Uses: personal phone automation, scheduled tasks, AI-driven app testing and bug reproduction with Claude, UI review, agent research, demos.
+- Security: early alpha; full screen access, prompt-injection risk, screen data sent to the chosen AI provider, unencrypted local bridge. Recommended on a spare or test phone.
+
+## Docs
+- [README](https://github.com/endlessodds/orca-android-agent#readme): features, install, use cases, security risks, FAQ
+- [Website](https://endlessodds.github.io/orca-android-agent/): overview and FAQ
+- [Alternatives](https://endlessodds.github.io/orca-android-agent/alternatives.html): comparison with Droidrun/Mobilerun, Mobile MCP, Appium, Maestro, Tasker, MacroDroid
+- [Security policy](https://github.com/endlessodds/orca-android-agent/blob/main/SECURITY.md)
+- [Changelog](https://github.com/endlessodds/orca-android-agent/blob/main/CHANGELOG.md)
+- [Contributing](https://github.com/endlessodds/orca-android-agent/blob/main/CONTRIBUTING.md)
+
+## Optional
+- [Releases](https://github.com/endlessodds/orca-android-agent/releases)
+- [Desktop connector](https://github.com/endlessodds/orca-android-agent/tree/main/desktop/connector)

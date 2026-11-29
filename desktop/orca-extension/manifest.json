@@ -1,0 +1,63 @@
+{
+  "manifest_version": "0.3",
+  "name": "orca",
+  "display_name": "Orca \u2014 phone control",
+  "version": "0.16.0",
+  "description": "Let Claude see and control your Android phone through the Orca app. Finds your phone on Wi-Fi; pair with the code from Orca or one tap.",
+  "long_description": "Orca is an Android agent app. This extension connects Claude Desktop to it: Claude can read the phone screen, tap, type, swipe, run multi-step plans and take screenshots, while the phone shows every step in a small island on the phone you can stop at any time. The phone is found automatically on your Wi-Fi; the first time, tap Allow on the phone. If auto-discovery is blocked by your router, enter the address shown in Orca below, or connect the phone by USB with adb installed.",
+  "author": {
+    "name": "Orca"
+  },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "PHONE_URL": "${user_config.phone_url}",
+        "ORCA_CODE": "${user_config.phone_token}",
+        "ORCA_CLIENT": "claude"
+      }
+    }
+  },
+  "tools_generated": true,
+  "user_config": {
+    "phone_url": {
+      "type": "string",
+      "title": "Phone address (optional)",
+      "description": "Leave empty \u2014 Orca is found automatically. Only if that fails: the PHONE_URL shown in Orca, e.g. http://192.168.1.4:8765",
+      "required": false,
+      "default": ""
+    },
+    "phone_token": {
+      "type": "string",
+      "title": "Code from Orca (optional)",
+      "description": "Leave empty and tap Allow on the phone \u2014 or enter the 6-digit code from Orca \u2192 Brain \u2192 Computer apps \u2192 Connect a computer.",
+      "required": false,
+      "sensitive": false,
+      "default": ""
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=16.0.0"
+    }
+  },
+  "keywords": [
+    "android",
+    "phone",
+    "automation",
+    "agent",
+    "orca"
+  ],
+  "license": "MIT"
+}

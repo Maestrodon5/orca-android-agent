@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use Orca in research, please cite it as below."
+title: "Orca: open-source AI agent for Android"
+abstract: "An on-device AI phone agent for Android that reads the screen through the Accessibility service and operates apps using any large language model."
+type: software
+authors:
+  - name: "The Orca contributors"
+version: 0.18.0-alpha
+date-released: 2026-11-29
+license: Apache-2.0
+repository-code: "https://github.com/endlessodds/orca-android-agent"
+url: "https://endlessodds.github.io/orca-android-agent/"
+keywords:
+  - AI agent
+  - Android
+  - mobile automation
+  - LLM agent
+  - Model Context Protocol
+  - GUI agent
+  - app testing
