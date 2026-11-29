@@ -69,14 +69,19 @@ jobs:
             printf "## Orca %s\n\nSee CHANGELOG.md for changes.\n\n### Checksum\n\n\`\`\`\n%s\n\`\`\`\n" "$TAG" "$SUM" > notes.md
           fi
 
-      - name: Create draft release
+      - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" "$APK" "$APK.sha256" \
-            --draft --prerelease \
-            --title "Orca ${TAG}" \
-            --notes-file notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+            gh release edit "$TAG" --prerelease --notes-file notes.md
+          else
+            gh release create "$TAG" "$APK" "$APK.sha256" \
+              --draft --prerelease \
+              --title "Orca ${TAG}" \
+              --notes-file notes.md
+          fi
 
       - name: Remove signing key
         if: always()
