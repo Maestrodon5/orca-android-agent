@@ -15,6 +15,8 @@ import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -40,6 +42,11 @@ public final class WakeWordService extends Service {
     private boolean usingOnDevice = false;
     private boolean listening = false;
     private boolean destroyed = false;
+    private boolean speaking = false;
+    private boolean ttsReady = false;
+    private TextToSpeech tts;
+    private String queuedSpeech;
+    private Runnable afterSpeech;
     private final Runnable commandTimeout = () -> {
         awaitingCommand = false;
         updateNotification("Listening for “Hey Koshin”");
@@ -74,6 +81,39 @@ public final class WakeWordService extends Service {
             stopSelf();
             return;
         }
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS && tts != null) {
+                ttsReady = true;
+                tts.setLanguage(Locale.getDefault());
+                tts.setSpeechRate(1.08f);
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override public void onStart(String id) { }
+                    @Override public void onDone(String id) {
+                        MAIN.post(() -> {
+                            speaking = false;
+                            Runnable next = afterSpeech;
+                            afterSpeech = null;
+                            if (next != null) next.run();
+                            else startListeningSoon(150);
+                        });
+                    }
+                    @Override public void onError(String id) {
+                        MAIN.post(() -> {
+                            speaking = false;
+                            Runnable next = afterSpeech;
+                            afterSpeech = null;
+                            if (next != null) next.run();
+                            else startListeningSoon(150);
+                        });
+                    }
+                });
+                if (queuedSpeech != null) {
+                    String say = queuedSpeech;
+                    queuedSpeech = null;
+                    speakThen(say, afterSpeech);
+                }
+            }
+        });
         createRecognizer();
     }
 
@@ -171,7 +211,7 @@ public final class WakeWordService extends Service {
     }
 
     private final Runnable startListening = () -> {
-        if (destroyed || !active || recognizer == null || listening) return;
+        if (destroyed || !active || recognizer == null || listening || speaking) return;
         if (AgentService.running) { startListeningSoon(1200); return; }
         try {
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -209,8 +249,12 @@ public final class WakeWordService extends Service {
         if (command.isEmpty()) {
             awaitingCommand = true;
             MAIN.removeCallbacks(commandTimeout);
-            MAIN.postDelayed(commandTimeout, 8000);
             updateNotification("Koshin heard you. Say your command.");
+            speakThen("Yes, I'm listening.", () -> {
+                MAIN.removeCallbacks(commandTimeout);
+                MAIN.postDelayed(commandTimeout, 10000);
+                startListeningSoon(150);
+            });
         } else {
             awaitingCommand = false;
             dispatchCommand(command);
@@ -232,14 +276,45 @@ public final class WakeWordService extends Service {
         updateNotification("Command received. Executing with Orca.");
         if (recognizer != null) { try { recognizer.cancel(); } catch (Exception ignored) { } listening = false; }
         agent.ensureAssistantBubble();
-        agent.send(null, command, "koshin_voice", null);
+        speakThen("Okay. I'm working on it.", () ->
+                agent.send(null, command, "koshin_voice", null));
+    }
+
+    private void speakThen(String words, Runnable next) {
+        if (destroyed || !active) { if (next != null) next.run(); return; }
+        if (!ttsReady || tts == null) {
+            queuedSpeech = words;
+            afterSpeech = next;
+            if (tts == null) {
+                if (next != null) next.run();
+                startListeningSoon(250);
+            }
+            return;
+        }
+        speaking = true;
+        afterSpeech = next;
+        if (recognizer != null) {
+            try { recognizer.cancel(); } catch (Exception ignored) { }
+            listening = false;
+        }
+        int result = tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, "koshin-" + System.currentTimeMillis());
+        if (result == TextToSpeech.ERROR) {
+            speaking = false;
+            Runnable callback = afterSpeech;
+            afterSpeech = null;
+            if (callback != null) callback.run();
+            else startListeningSoon(150);
+        }
     }
 
     public static void onTaskFinished() {
         WakeWordService s = instance;
         if (s != null && active) {
-            s.updateNotification("Listening for “Hey Koshin”");
-            s.startListeningSoon(500);
+            s.updateNotification("Task finished. Koshin is ready.");
+            s.speakThen("I'm ready for your next command.", () -> {
+                s.updateNotification("Listening for “Hey Koshin”");
+                s.startListeningSoon(150);
+            });
         }
     }
 
@@ -254,6 +329,12 @@ public final class WakeWordService extends Service {
             try { recognizer.destroy(); } catch (Exception ignored) { }
             recognizer = null;
         }
+        if (tts != null) {
+            try { tts.stop(); tts.shutdown(); } catch (Exception ignored) { }
+            tts = null;
+        }
+        ttsReady = false;
+        speaking = false;
         listening = false;
         stopForeground(true);
         super.onDestroy();
