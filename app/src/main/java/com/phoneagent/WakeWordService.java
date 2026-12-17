@@ -17,45 +17,56 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.util.Log;
 
+import com.openwakeword.OpenWakeWord;
+
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Locale;
 
 /**
- * Persistent voice entry point for Koshin.
+ * Koshin hands-free voice service.
  *
- * Android's installed speech recognizer is used in short, restarted recognition windows.
- * Prefer the on-device recognizer when available; request offline recognition on the
- * system fallback. The microphone is active only while this user-started foreground
- * service is running and can always be stopped from its notification.
+ * Wake phrase detection is performed locally by the ONNX openWakeWord pipeline.
+ * Android SpeechRecognizer is started only AFTER the local detector hears the
+ * wake phrase, to capture the user's command. It is never used as the wake detector.
  */
 public final class WakeWordService extends Service {
+    private static final String TAG = "KoshinWakeWord";
     private static final String CHANNEL = "koshin_wake_word";
     private static final int NOTIFICATION_ID = 7318;
     private static final String ACTION_STOP = "com.phoneagent.action.STOP_KOSHIN_LISTENING";
+    private static final String MODEL_ASSET = "hey_koshin.onnx";
+    private static final float DETECTION_THRESHOLD = 0.62f;
+    private static final long COMMAND_TIMEOUT_MS = 12000L;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     public static volatile boolean active = false;
     private static volatile WakeWordService instance;
-    private SpeechRecognizer recognizer;
-    private boolean awaitingCommand = false;
-    private boolean usingOnDevice = false;
-    private boolean listening = false;
-    private boolean destroyed = false;
-    private boolean speaking = false;
-    private boolean ttsReady = false;
+
+    private OpenWakeWord detector;
+    private SpeechRecognizer commandRecognizer;
     private TextToSpeech tts;
+    private boolean destroyed;
+    private boolean awaitingCommand;
+    private boolean commandListening;
+    private boolean speaking;
+    private boolean ttsReady;
     private String queuedSpeech;
     private Runnable afterSpeech;
+    private int commandRetries;
+
     private final Runnable commandTimeout = () -> {
-        awaitingCommand = false;
-        updateNotification("Listening for “Hey Koshin”");
+        if (!awaitingCommand) return;
+        updateNotification("No command heard. Returning to Hey Koshin listening.");
+        resumeWakeListening();
     };
 
     public static void start(Context context) {
-        Intent i = new Intent(context, WakeWordService.class);
-        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i);
-        else context.startService(i);
+        Intent intent = new Intent(context, WakeWordService.class);
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
+        else context.startService(intent);
     }
 
     public static void stop(Context context) {
@@ -64,13 +75,21 @@ public final class WakeWordService extends Service {
 
     public static boolean isRunning() { return active; }
 
+    public static boolean isModelInstalled(Context context) {
+        try (InputStream input = context.getAssets().open(MODEL_ASSET)) {
+            return input.read() >= 0;
+        } catch (Exception missing) {
+            return false;
+        }
+    }
+
     @Override public void onCreate() {
         super.onCreate();
         active = true;
         instance = this;
         createChannel();
-        Notification n = notification("Listening for “Hey Koshin”");
         try {
+            Notification n = notification("Starting local Hey Koshin detector");
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
             } else {
@@ -81,40 +100,32 @@ public final class WakeWordService extends Service {
             stopSelf();
             return;
         }
+
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS && tts != null) {
                 ttsReady = true;
-                tts.setLanguage(Locale.getDefault());
-                tts.setSpeechRate(1.08f);
+                int languageResult = tts.setLanguage(Locale.getDefault());
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA
+                        || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts.setLanguage(Locale.US);
+                }
+                tts.setSpeechRate(1.05f);
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String id) { }
                     @Override public void onDone(String id) {
-                        MAIN.post(() -> {
-                            speaking = false;
-                            Runnable next = afterSpeech;
-                            afterSpeech = null;
-                            if (next != null) next.run();
-                            else startListeningSoon(150);
-                        });
+                        MAIN.post(() -> finishSpeech());
                     }
                     @Override public void onError(String id) {
-                        MAIN.post(() -> {
-                            speaking = false;
-                            Runnable next = afterSpeech;
-                            afterSpeech = null;
-                            if (next != null) next.run();
-                            else startListeningSoon(150);
-                        });
+                        MAIN.post(() -> finishSpeech());
                     }
                 });
                 if (queuedSpeech != null) {
-                    String say = queuedSpeech;
+                    String text = queuedSpeech;
                     queuedSpeech = null;
-                    speakThen(say, afterSpeech);
+                    speakThen(text, afterSpeech);
                 }
             }
         });
-        createRecognizer();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -122,198 +133,249 @@ public final class WakeWordService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (recognizer == null && !destroyed) createRecognizer();
         AgentService agent = AgentService.instance;
         if (agent != null) agent.ensureAssistantBubble();
-        startListeningSoon(250);
+
+        if (!isModelInstalled(this)) {
+            updateNotification("Missing hey_koshin.onnx. Add the trained model to app/src/main/assets.");
+            Log.e(TAG, "Cannot start: app/src/main/assets/hey_koshin.onnx is not installed.");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        startWakeDetector();
         return START_NOT_STICKY;
     }
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel c = new NotificationChannel(CHANNEL, "Koshin voice assistant",
-                    NotificationManager.IMPORTANCE_LOW);
-            c.setDescription("Shows when Koshin is listening for its wake phrase.");
-            c.setSound(null, null);
-            NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) nm.createNotificationChannel(c);
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL, "Koshin voice assistant", NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("Shows when Koshin's local wake-word detector is active.");
+            channel.setSound(null, null);
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.createNotificationChannel(channel);
         }
     }
 
-    private Notification notification(String text) {
+    private Notification notification(String message) {
         Intent stop = new Intent(this, WakeWordService.class).setAction(ACTION_STOP);
-        PendingIntent pi = PendingIntent.getService(this, 7319, stop,
+        PendingIntent pending = PendingIntent.getService(this, 7319, stop,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return b.setSmallIcon(R.drawable.ic_mic)
+        return builder.setSmallIcon(R.drawable.ic_mic)
                 .setContentTitle("Koshin is active")
-                .setContentText(text)
+                .setContentText(message)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOngoing(true)
-                .addAction(new Notification.Action.Builder(R.drawable.ic_mic, "Stop listening", pi).build())
+                .addAction(new Notification.Action.Builder(
+                        R.drawable.ic_mic, "Stop listening", pending).build())
                 .build();
     }
 
-    private void updateNotification(String text) {
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        if (nm != null && active) nm.notify(NOTIFICATION_ID, notification(text));
+    private void updateNotification(String message) {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null && active) manager.notify(NOTIFICATION_ID, notification(message));
     }
 
-    private void createRecognizer() {
-        if (destroyed) return;
+    private void startWakeDetector() {
+        if (destroyed || !active || awaitingCommand || speaking) return;
+        if (AgentService.running) {
+            MAIN.postDelayed(this::startWakeDetector, 1000);
+            return;
+        }
         try {
-            if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-                recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
-                usingOnDevice = true;
-            } else {
-                recognizer = SpeechRecognizer.createSpeechRecognizer(this);
-                usingOnDevice = false;
+            if (detector == null) {
+                detector = new OpenWakeWord.Builder(getApplicationContext())
+                        .setModelAsset(MODEL_ASSET)
+                        .setThreshold(DETECTION_THRESHOLD)
+                        .setDebounceMs(2500L)
+                        .build();
             }
-            recognizer.setRecognitionListener(new RecognitionListener() {
-                @Override public void onReadyForSpeech(android.os.Bundle params) { listening = true; }
-                @Override public void onBeginningOfSpeech() { }
-                @Override public void onRmsChanged(float rmsdB) { }
-                @Override public void onBufferReceived(byte[] buffer) { }
-                @Override public void onEndOfSpeech() { listening = false; }
-                @Override public void onError(int error) {
-                    listening = false;
-                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                        updateNotification("Microphone permission was removed. Open Koshin settings.");
-                        stopSelf();
-                    } else {
-                        startListeningSoon(error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1000 : 650);
-                    }
-                }
-                @Override public void onResults(android.os.Bundle results) {
-                    listening = false;
-                    ArrayList<String> matches = results == null ? null
-                            : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (matches != null && !matches.isEmpty()) handleRecognized(matches.get(0));
-                    startListeningSoon(450);
-                }
-                @Override public void onPartialResults(android.os.Bundle partialResults) { }
-                @Override public void onEvent(int eventType, android.os.Bundle params) { }
+            updateNotification("Listening locally for “Hey Koshin” · ONNX");
+            detector.start(score -> {
+                if (destroyed || !active || awaitingCommand || speaking || AgentService.running) return;
+                Log.i(TAG, "Hey Koshin detected, confidence=" + score);
+                onWakeDetected();
             });
-            updateNotification(usingOnDevice
-                    ? "Listening locally for “Hey Koshin”"
-                    : "Listening for “Hey Koshin” using your phone's speech service");
-            startListeningSoon(350);
         } catch (Exception e) {
-            updateNotification("Speech recognition is unavailable on this phone.");
+            Log.e(TAG, "Unable to start local wake detector", e);
+            updateNotification("Local wake detector failed to start. Check the model and microphone permission.");
             stopSelf();
         }
     }
 
-    private void startListeningSoon(long delayMs) {
-        MAIN.removeCallbacks(startListening);
-        MAIN.postDelayed(startListening, delayMs);
+    private void onWakeDetected() {
+        if (awaitingCommand || destroyed) return;
+        awaitingCommand = true;
+        commandRetries = 0;
+        MAIN.removeCallbacks(commandTimeout);
+        stopDetector();
+        updateNotification("Hey Koshin heard. Waiting for your command.");
+        speakThen("Yes, I'm listening.", () -> {
+            if (!awaitingCommand || destroyed) return;
+            startCommandRecognition();
+            MAIN.removeCallbacks(commandTimeout);
+            MAIN.postDelayed(commandTimeout, COMMAND_TIMEOUT_MS);
+        });
     }
 
-    private final Runnable startListening = () -> {
-        if (destroyed || !active || recognizer == null || listening || speaking) return;
-        if (AgentService.running) { startListeningSoon(1200); return; }
+    private void createCommandRecognizer() {
+        if (commandRecognizer != null || destroyed) return;
         try {
-            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
-            i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
-            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-            i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-            recognizer.startListening(i);
-        } catch (Exception e) {
-            listening = false;
-            startListeningSoon(1200);
-        }
-    };
-
-    private void handleRecognized(String spoken) {
-        String text = spoken == null ? "" : spoken.trim();
-        if (text.isEmpty()) return;
-        String normalized = text.toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").trim();
-        int wake = normalized.indexOf("hey koshin");
-        if (wake < 0 && awaitingCommand) {
-            if (normalized.equals("koshin") || normalized.equals("hey koshin")) {
-                MAIN.removeCallbacks(commandTimeout);
-                MAIN.postDelayed(commandTimeout, 8000);
-                updateNotification("Koshin heard you. Say your command.");
-                return;
+            if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+                commandRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            } else {
+                commandRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
             }
-            dispatchCommand(text);
-            return;
-        }
-        if (wake < 0) return;
-
-        String command = normalized.substring(wake + "hey koshin".length()).trim();
-        if (command.isEmpty()) {
-            awaitingCommand = true;
-            MAIN.removeCallbacks(commandTimeout);
-            updateNotification("Koshin heard you. Say your command.");
-            speakThen("Yes, I'm listening.", () -> {
-                MAIN.removeCallbacks(commandTimeout);
-                MAIN.postDelayed(commandTimeout, 10000);
-                startListeningSoon(150);
+            commandRecognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(android.os.Bundle params) {
+                    commandListening = true;
+                    updateNotification("Listening to your command.");
+                }
+                @Override public void onBeginningOfSpeech() { }
+                @Override public void onRmsChanged(float rmsdB) { }
+                @Override public void onBufferReceived(byte[] buffer) { }
+                @Override public void onEndOfSpeech() { commandListening = false; }
+                @Override public void onError(int error) {
+                    commandListening = false;
+                    if (!awaitingCommand || destroyed) return;
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        updateNotification("Microphone permission was removed.");
+                        stopSelf();
+                    } else if (commandRetries++ < 1) {
+                        MAIN.postDelayed(WakeWordService.this::startCommandRecognition, 450);
+                    } else {
+                        updateNotification("I couldn't hear the command. Try “Hey Koshin” again.");
+                        resumeWakeListening();
+                    }
+                }
+                @Override public void onResults(android.os.Bundle results) {
+                    commandListening = false;
+                    ArrayList<String> matches = results == null ? null
+                            : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    String command = matches == null || matches.isEmpty() ? "" : matches.get(0).trim();
+                    if (command.isEmpty()) {
+                        resumeWakeListening();
+                    } else {
+                        dispatchCommand(command);
+                    }
+                }
+                @Override public void onPartialResults(android.os.Bundle partialResults) { }
+                @Override public void onEvent(int eventType, android.os.Bundle params) { }
             });
-        } else {
-            awaitingCommand = false;
-            dispatchCommand(command);
+        } catch (Exception e) {
+            Log.e(TAG, "Could not create command recognizer", e);
+            updateNotification("Phone speech recognition is unavailable for commands.");
+            resumeWakeListening();
+        }
+    }
+
+    private void startCommandRecognition() {
+        if (!awaitingCommand || destroyed || speaking) return;
+        createCommandRecognizer();
+        if (commandRecognizer == null) return;
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            commandRecognizer.startListening(intent);
+        } catch (Exception e) {
+            Log.e(TAG, "Could not start command recognition", e);
+            if (commandRetries++ < 1) MAIN.postDelayed(this::startCommandRecognition, 500);
+            else resumeWakeListening();
         }
     }
 
     private void dispatchCommand(String command) {
         MAIN.removeCallbacks(commandTimeout);
         awaitingCommand = false;
+        stopCommandRecognizer();
+
         AgentService agent = AgentService.instance;
         if (agent == null) {
-            updateNotification("Enable Orca's Accessibility service to run commands.");
+            updateNotification("Enable Orca's Accessibility service before giving Koshin tasks.");
+            speakThen("Please enable the accessibility service first.", this::resumeWakeListening);
             return;
         }
         if (AgentService.running) {
-            updateNotification("Koshin is busy. Wait for the current task to finish.");
+            updateNotification("Koshin is busy. Please wait for the current task to finish.");
+            resumeWakeListening();
             return;
         }
+
         updateNotification("Command received. Executing with Orca.");
-        if (recognizer != null) { try { recognizer.cancel(); } catch (Exception ignored) { } listening = false; }
         agent.ensureAssistantBubble();
-        speakThen("Okay. I'm working on it.", () ->
-                agent.send(null, command, "koshin_voice", null));
+        speakThen("Okay. I'm working on it.", () -> {
+            try {
+                agent.send(null, command, "koshin_voice", null);
+            } catch (Exception e) {
+                Log.e(TAG, "Could not send voice command to Orca", e);
+                updateNotification("I couldn't start that task. Say Hey Koshin to try again.");
+                resumeWakeListening();
+            }
+        });
+    }
+
+    private void stopDetector() {
+        if (detector != null) {
+            try { detector.stop(); } catch (Exception e) { Log.w(TAG, "Detector stop failed", e); }
+        }
+    }
+
+    private void stopCommandRecognizer() {
+        if (commandRecognizer != null) {
+            try { commandRecognizer.cancel(); } catch (Exception ignored) { }
+            try { commandRecognizer.destroy(); } catch (Exception ignored) { }
+            commandRecognizer = null;
+        }
+        commandListening = false;
+    }
+
+    private void resumeWakeListening() {
+        MAIN.removeCallbacks(commandTimeout);
+        awaitingCommand = false;
+        stopCommandRecognizer();
+        if (!destroyed && active) MAIN.postDelayed(this::startWakeDetector, 250);
     }
 
     private void speakThen(String words, Runnable next) {
-        if (destroyed || !active) { if (next != null) next.run(); return; }
+        if (destroyed || !active) {
+            if (next != null) next.run();
+            return;
+        }
         if (!ttsReady || tts == null) {
             queuedSpeech = words;
             afterSpeech = next;
-            if (tts == null) {
-                if (next != null) next.run();
-                startListeningSoon(250);
-            }
             return;
         }
         speaking = true;
         afterSpeech = next;
-        if (recognizer != null) {
-            try { recognizer.cancel(); } catch (Exception ignored) { }
-            listening = false;
-        }
-        int result = tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, "koshin-" + System.currentTimeMillis());
-        if (result == TextToSpeech.ERROR) {
-            speaking = false;
-            Runnable callback = afterSpeech;
-            afterSpeech = null;
-            if (callback != null) callback.run();
-            else startListeningSoon(150);
-        }
+        int result = tts.speak(words, TextToSpeech.QUEUE_FLUSH, null,
+                "koshin-" + System.currentTimeMillis());
+        if (result == TextToSpeech.ERROR) finishSpeech();
+    }
+
+    private void finishSpeech() {
+        speaking = false;
+        Runnable callback = afterSpeech;
+        afterSpeech = null;
+        if (callback != null) callback.run();
+        else if (!awaitingCommand) startWakeDetector();
     }
 
     public static void onTaskFinished() {
-        WakeWordService s = instance;
-        if (s != null && active) {
-            s.updateNotification("Task finished. Koshin is ready.");
-            s.speakThen("I'm ready for your next command.", () -> {
-                s.updateNotification("Listening for “Hey Koshin”");
-                s.startListeningSoon(150);
+        WakeWordService service = instance;
+        if (service != null && active) {
+            MAIN.post(() -> {
+                service.updateNotification("Task finished. Koshin is ready.");
+                service.speakThen("I'm ready for your next command.", () -> {
+                    service.updateNotification("Listening locally for “Hey Koshin”");
+                    service.startWakeDetector();
+                });
             });
         }
     }
@@ -322,20 +384,19 @@ public final class WakeWordService extends Service {
         destroyed = true;
         active = false;
         if (instance == this) instance = null;
-        MAIN.removeCallbacks(startListening);
         MAIN.removeCallbacks(commandTimeout);
-        if (recognizer != null) {
-            try { recognizer.cancel(); } catch (Exception ignored) { }
-            try { recognizer.destroy(); } catch (Exception ignored) { }
-            recognizer = null;
+        stopDetector();
+        if (detector != null) {
+            try { detector.release(); } catch (Exception e) { Log.w(TAG, "Detector release failed", e); }
+            detector = null;
         }
+        stopCommandRecognizer();
         if (tts != null) {
             try { tts.stop(); tts.shutdown(); } catch (Exception ignored) { }
             tts = null;
         }
         ttsReady = false;
         speaking = false;
-        listening = false;
         stopForeground(true);
         super.onDestroy();
     }
