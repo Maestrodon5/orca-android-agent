@@ -83,6 +83,7 @@ public class AgentService extends AccessibilityService {
     @Override public void onServiceConnected() {
         instance = this;
         prefs = new Prefs(this);
+        if (WakeWordService.isRunning()) ensureAssistantBubble();
         overlay = new Overlay(this);
         viz = new TouchViz(this);
         main.postDelayed(idleCheck, 30_000);
