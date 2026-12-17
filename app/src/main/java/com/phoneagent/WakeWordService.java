@@ -34,6 +34,7 @@ public final class WakeWordService extends Service {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     public static volatile boolean active = false;
+    private static volatile WakeWordService instance;
     private SpeechRecognizer recognizer;
     private boolean awaitingCommand = false;
     private boolean usingOnDevice = false;
@@ -55,6 +56,7 @@ public final class WakeWordService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         active = true;
+        instance = this;
         createChannel();
         Notification n = notification("Listening for “Hey Koshin”");
         try {
@@ -77,6 +79,8 @@ public final class WakeWordService extends Service {
             return START_NOT_STICKY;
         }
         if (recognizer == null && !destroyed) createRecognizer();
+        AgentService agent = AgentService.instance;
+        if (agent != null) agent.ensureAssistantBubble();
         startListeningSoon(250);
         return START_NOT_STICKY;
     }
@@ -103,7 +107,7 @@ public final class WakeWordService extends Service {
                 .setContentText(text)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Stop listening", pi).build())
+                .addAction(new Notification.Action.Builder(R.drawable.ic_mic, "Stop listening", pi).build())
                 .build();
     }
 
@@ -164,6 +168,7 @@ public final class WakeWordService extends Service {
 
     private final Runnable startListening = () -> {
         if (destroyed || !active || recognizer == null || listening) return;
+        if (AgentService.running) { startListeningSoon(1200); return; }
         try {
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -216,13 +221,23 @@ public final class WakeWordService extends Service {
             return;
         }
         updateNotification("Command received. Executing with Orca.");
+        if (recognizer != null) { try { recognizer.cancel(); } catch (Exception ignored) { } listening = false; }
         agent.ensureAssistantBubble();
         agent.send(null, command, "koshin_voice", null);
+    }
+
+    public static void onTaskFinished() {
+        WakeWordService s = instance;
+        if (s != null && active) {
+            s.updateNotification("Listening for “Hey Koshin”");
+            s.startListeningSoon(500);
+        }
     }
 
     @Override public void onDestroy() {
         destroyed = true;
         active = false;
+        if (instance == this) instance = null;
         MAIN.removeCallbacks(startListening);
         if (recognizer != null) {
             try { recognizer.cancel(); } catch (Exception ignored) { }
