@@ -1,0 +1,238 @@
+package com.phoneagent;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+
+import java.util.ArrayList;
+import java.util.Locale;
+
+/**
+ * Persistent voice entry point for Koshin.
+ *
+ * Android's installed speech recognizer is used in short, restarted recognition windows.
+ * Prefer the on-device recognizer when available; request offline recognition on the
+ * system fallback. The microphone is active only while this user-started foreground
+ * service is running and can always be stopped from its notification.
+ */
+public final class WakeWordService extends Service {
+    private static final String CHANNEL = "koshin_wake_word";
+    private static final int NOTIFICATION_ID = 7318;
+    private static final String ACTION_STOP = "com.phoneagent.action.STOP_KOSHIN_LISTENING";
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    public static volatile boolean active = false;
+    private SpeechRecognizer recognizer;
+    private boolean awaitingCommand = false;
+    private boolean usingOnDevice = false;
+    private boolean listening = false;
+    private boolean destroyed = false;
+
+    public static void start(Context context) {
+        Intent i = new Intent(context, WakeWordService.class);
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i);
+        else context.startService(i);
+    }
+
+    public static void stop(Context context) {
+        context.stopService(new Intent(context, WakeWordService.class));
+    }
+
+    public static boolean isRunning() { return active; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        active = true;
+        createChannel();
+        Notification n = notification("Listening for “Hey Koshin”");
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            } else {
+                startForeground(NOTIFICATION_ID, n);
+            }
+        } catch (SecurityException e) {
+            active = false;
+            stopSelf();
+            return;
+        }
+        createRecognizer();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (recognizer == null && !destroyed) createRecognizer();
+        startListeningSoon(250);
+        return START_NOT_STICKY;
+    }
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel c = new NotificationChannel(CHANNEL, "Koshin voice assistant",
+                    NotificationManager.IMPORTANCE_LOW);
+            c.setDescription("Shows when Koshin is listening for its wake phrase.");
+            c.setSound(null, null);
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.createNotificationChannel(c);
+        }
+    }
+
+    private Notification notification(String text) {
+        Intent stop = new Intent(this, WakeWordService.class).setAction(ACTION_STOP);
+        PendingIntent pi = PendingIntent.getService(this, 7319, stop,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        return b.setSmallIcon(R.drawable.ic_mic)
+                .setContentTitle("Koshin is active")
+                .setContentText(text)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setOngoing(true)
+                .addAction(new Notification.Action.Builder(null, "Stop listening", pi).build())
+                .build();
+    }
+
+    private void updateNotification(String text) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null && active) nm.notify(NOTIFICATION_ID, notification(text));
+    }
+
+    private void createRecognizer() {
+        if (destroyed) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+                recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+                usingOnDevice = true;
+            } else {
+                recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                usingOnDevice = false;
+            }
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(android.os.Bundle params) { listening = true; }
+                @Override public void onBeginningOfSpeech() { }
+                @Override public void onRmsChanged(float rmsdB) { }
+                @Override public void onBufferReceived(byte[] buffer) { }
+                @Override public void onEndOfSpeech() { listening = false; }
+                @Override public void onError(int error) {
+                    listening = false;
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        updateNotification("Microphone permission was removed. Open Koshin settings.");
+                        stopSelf();
+                    } else {
+                        startListeningSoon(error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1000 : 650);
+                    }
+                }
+                @Override public void onResults(android.os.Bundle results) {
+                    listening = false;
+                    ArrayList<String> matches = results == null ? null
+                            : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) handleRecognized(matches.get(0));
+                    startListeningSoon(450);
+                }
+                @Override public void onPartialResults(android.os.Bundle partialResults) { }
+                @Override public void onEvent(int eventType, android.os.Bundle params) { }
+            });
+            updateNotification(usingOnDevice
+                    ? "Listening locally for “Hey Koshin”"
+                    : "Listening for “Hey Koshin” using your phone's speech service");
+            startListeningSoon(350);
+        } catch (Exception e) {
+            updateNotification("Speech recognition is unavailable on this phone.");
+            stopSelf();
+        }
+    }
+
+    private void startListeningSoon(long delayMs) {
+        MAIN.removeCallbacks(startListening);
+        MAIN.postDelayed(startListening, delayMs);
+    }
+
+    private final Runnable startListening = () -> {
+        if (destroyed || !active || recognizer == null || listening) return;
+        try {
+            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
+            i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+            i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            recognizer.startListening(i);
+        } catch (Exception e) {
+            listening = false;
+            startListeningSoon(1200);
+        }
+    };
+
+    private void handleRecognized(String spoken) {
+        String text = spoken == null ? "" : spoken.trim();
+        if (text.isEmpty()) return;
+        String normalized = text.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").trim();
+        int wake = normalized.indexOf("hey koshin");
+        if (wake < 0 && awaitingCommand) {
+            if (normalized.equals("koshin") || normalized.equals("hey koshin")) {
+                updateNotification("Koshin heard you. Say your command.");
+                return;
+            }
+            dispatchCommand(text);
+            return;
+        }
+        if (wake < 0) return;
+
+        String command = normalized.substring(wake + "hey koshin".length()).trim();
+        if (command.isEmpty()) {
+            awaitingCommand = true;
+            updateNotification("Koshin heard you. Say your command.");
+        } else {
+            awaitingCommand = false;
+            dispatchCommand(command);
+        }
+    }
+
+    private void dispatchCommand(String command) {
+        awaitingCommand = false;
+        AgentService agent = AgentService.instance;
+        if (agent == null) {
+            updateNotification("Enable Orca's Accessibility service to run commands.");
+            return;
+        }
+        if (AgentService.running) {
+            updateNotification("Koshin is busy. Wait for the current task to finish.");
+            return;
+        }
+        updateNotification("Command received. Executing with Orca.");
+        agent.ensureAssistantBubble();
+        agent.send(null, command, "koshin_voice", null);
+    }
+
+    @Override public void onDestroy() {
+        destroyed = true;
+        active = false;
+        MAIN.removeCallbacks(startListening);
+        if (recognizer != null) {
+            try { recognizer.cancel(); } catch (Exception ignored) { }
+            try { recognizer.destroy(); } catch (Exception ignored) { }
+            recognizer = null;
+        }
+        listening = false;
+        stopForeground(true);
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+}
