@@ -40,6 +40,10 @@ public final class WakeWordService extends Service {
     private boolean usingOnDevice = false;
     private boolean listening = false;
     private boolean destroyed = false;
+    private final Runnable commandTimeout = () -> {
+        awaitingCommand = false;
+        updateNotification("Listening for “Hey Koshin”");
+    };
 
     public static void start(Context context) {
         Intent i = new Intent(context, WakeWordService.class);
@@ -191,6 +195,8 @@ public final class WakeWordService extends Service {
         int wake = normalized.indexOf("hey koshin");
         if (wake < 0 && awaitingCommand) {
             if (normalized.equals("koshin") || normalized.equals("hey koshin")) {
+                MAIN.removeCallbacks(commandTimeout);
+                MAIN.postDelayed(commandTimeout, 8000);
                 updateNotification("Koshin heard you. Say your command.");
                 return;
             }
@@ -202,6 +208,8 @@ public final class WakeWordService extends Service {
         String command = normalized.substring(wake + "hey koshin".length()).trim();
         if (command.isEmpty()) {
             awaitingCommand = true;
+            MAIN.removeCallbacks(commandTimeout);
+            MAIN.postDelayed(commandTimeout, 8000);
             updateNotification("Koshin heard you. Say your command.");
         } else {
             awaitingCommand = false;
@@ -210,6 +218,7 @@ public final class WakeWordService extends Service {
     }
 
     private void dispatchCommand(String command) {
+        MAIN.removeCallbacks(commandTimeout);
         awaitingCommand = false;
         AgentService agent = AgentService.instance;
         if (agent == null) {
@@ -239,6 +248,7 @@ public final class WakeWordService extends Service {
         active = false;
         if (instance == this) instance = null;
         MAIN.removeCallbacks(startListening);
+        MAIN.removeCallbacks(commandTimeout);
         if (recognizer != null) {
             try { recognizer.cancel(); } catch (Exception ignored) { }
             try { recognizer.destroy(); } catch (Exception ignored) { }
