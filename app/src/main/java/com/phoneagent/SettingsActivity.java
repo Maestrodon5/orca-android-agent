@@ -445,16 +445,64 @@ public class SettingsActivity extends Activity {
 
     private void resetOverlay() { if (AgentService.instance != null) AgentService.instance.resetOverlay(); }
 
+    private static final int REQ_KOSHIN_MIC = 84;
+
     private void voice() {
-        lead("Tap the orb on Home, or the mic in the goal box, and say what you want. Your words appear in the box so you can check them before starting.");
-        body.addView(Ui.group(this, sw("Read results aloud", "Orca speaks its reply when a task ends", "speak", false)), Ui.matchWrap());
+        lead("Use the mic button for one-time dictation, or enable hands-free Koshin. When enabled, say “Hey Koshin” followed by a command. Orca keeps listening after each task until you stop it.");
+        body.addView(Ui.group(this,
+                sw("Read results aloud", "Orca speaks its reply when a task ends", "speak", false)), Ui.matchWrap());
+
+        label("Hands-free assistant");
+        boolean running = WakeWordService.isRunning();
+        TextView state = Ui.body(this, running
+                ? "Koshin is listening. The microphone foreground-service notification stays visible while listening."
+                : "Koshin is stopped. Start listening while this screen is open; Android requires microphone permission.");
+        body.addView(state);
+        space(12);
+        TextView toggle = running ? Ui.outline(this, "Stop Hey Koshin") : Ui.primary(this, "Start Hey Koshin");
+        toggle.setOnClickListener(v -> {
+            if (WakeWordService.isRunning()) {
+                WakeWordService.stop(this);
+                toast("Koshin stopped listening");
+                build();
+            } else if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                startKoshinListening();
+            } else {
+                requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_KOSHIN_MIC);
+            }
+        });
+        body.addView(toggle, Ui.matchWrap());
+        foot("Koshin uses your phone's speech recognizer and prefers on-device recognition when available. If your phone has no offline recognizer, its installed speech service may use network processing. The persistent notification has a Stop listening action.");
+
         label("Language");
-        body.addView(Ui.body(this, "Orca replies in the language you write or speak in — including Amharic. "
-                + "Voice input uses your phone's speech service; set its language in Android settings."));
+        body.addView(Ui.body(this, "Voice recognition uses the language configured by your phone's speech service. Orca replies in the language you speak or write, including Amharic."));
         TextView open = Ui.outline(this, "Open voice input settings");
         open.setOnClickListener(v -> { try { startActivity(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)); } catch (Exception e) { toast("Not available"); } });
         space(16);
         body.addView(open, Ui.matchWrap());
+    }
+
+    private void startKoshinListening() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 85);
+        }
+        try {
+            WakeWordService.start(this);
+            toast("Koshin is listening for Hey Koshin");
+            main.postDelayed(this::build, 500);
+        } catch (Exception e) {
+            toast("Couldn't start Koshin listening: " + e.getMessage());
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_KOSHIN_MIC) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startKoshinListening();
+            else toast("Microphone permission is required for Hey Koshin");
+        } else if (requestCode == 85) {
+            startKoshinListening();
+        }
     }
 
     // ================================================================== Permissions
