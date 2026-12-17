@@ -124,6 +124,13 @@ public final class WakeWordService extends Service {
                     queuedSpeech = null;
                     speakThen(text, afterSpeech);
                 }
+            } else {
+                // Voice output is optional: continue the interaction if this phone has no TTS voice.
+                Runnable next = afterSpeech;
+                afterSpeech = null;
+                queuedSpeech = null;
+                if (next != null) MAIN.post(next);
+                else MAIN.post(WakeWordService.this::startWakeDetector);
             }
         });
     }
