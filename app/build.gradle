@@ -30,6 +30,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Install Koshin alongside the original Orca app; do not overwrite its data.
+            applicationIdSuffix ".koshin"
+        }
         release {
             minifyEnabled false
             if (keystoreFile.exists()) signingConfig signingConfigs.release
