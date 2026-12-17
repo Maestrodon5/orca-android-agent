@@ -83,6 +83,7 @@ public class AgentService extends AccessibilityService {
     @Override public void onServiceConnected() {
         instance = this;
         prefs = new Prefs(this);
+        if (WakeWordService.isRunning()) ensureAssistantBubble();
         overlay = new Overlay(this);
         viz = new TouchViz(this);
         main.postDelayed(idleCheck, 30_000);
@@ -240,6 +241,7 @@ public class AgentService extends AccessibilityService {
                 session = null;
                 quietRun = false;
                 SessionStore.notifyChanged();
+                WakeWordService.onTaskFinished();
                 main.postDelayed(() -> Schedules.drain(this), 2500);     // queued scheduled tasks run next
             }
         }).start();
@@ -1222,6 +1224,17 @@ public class AgentService extends AccessibilityService {
         main.post(() -> {
             if (assistant == null) assistant = new AssistantPanel(this);
             assistant.toggle();
+        });
+    }
+
+    /** Ensure a persistent assistant bubble is available while hands-free Koshin is enabled. */
+    public void ensureAssistantBubble() {
+        main.post(() -> {
+            if (assistant == null) assistant = new AssistantPanel(this);
+            if (!assistant.isShowing()) {
+                assistant.open();
+                assistant.minimize();
+            }
         });
     }
 

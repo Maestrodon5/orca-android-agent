@@ -30,6 +30,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Install Koshin alongside the original Orca app; do not overwrite its data.
+            applicationIdSuffix ".koshin"
+        }
         release {
             minifyEnabled false
             if (keystoreFile.exists()) signingConfig signingConfigs.release
@@ -50,6 +54,9 @@ dependencies {
 }
 
 dependencies {
+    // Local ONNX wake-word detection. The custom hey_koshin.onnx model is supplied after training.
+    implementation 'com.github.msnilsen:openwakeword-android:0.1.0'
+
     // Markdown + LaTeX rendered natively in TextViews (no WebView): Markwon + JLaTeXMath
     implementation 'io.noties.markwon:core:4.6.2'
     implementation 'io.noties.markwon:ext-latex:4.6.2'
